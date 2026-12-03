@@ -12,6 +12,7 @@
     <Folder Name="/Extensions/">
         <Project Path="src/Extensions/Shiki.Extensions.MessagePack/Shiki.Extensions.MessagePack.csproj" />
         <Project Path="src/Extensions/Shiki.Extensions.OneOf/Shiki.Extensions.OneOf.csproj" />
+        <Project Path="src/Extensions/Shiki.Extensions.YamlDotNet/Shiki.Extensions.YamlDotNet.csproj" />
     </Folder>
     <Folder Name="/FileSystem/">
         <Project Path="src/FileSystem/Shiki.FileSystem/Shiki.FileSystem.csproj" />

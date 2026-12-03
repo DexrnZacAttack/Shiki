@@ -1,15 +1,18 @@
 using System.Text;
 using Shiki.Common.Result;
 
-namespace Shiki.FileSystem.Storage.Serializer;
+namespace Shiki.FileSystem.Storage.Codec;
 
 /// <summary>
 /// (De)Serializes a list of strings as lines in a text file
 /// </summary>
-public class TextLinesStorageSerializer : IStorageFileSerializer<IEnumerable<string>>
+public class TextLinesStorageCodec : IStorageFileCodec<IEnumerable<string>>
 {
     /// <inheritdoc/>
-    public string FileExtension => "txt";
+    public string PrimaryFileExtension => "txt";
+    
+    /// <inheritdoc/>
+    public string ContentType => "text/plain";
     
     /// <inheritdoc/>
     public async Task<Result<IEnumerable<string>, Exception>> DeserializeAsync(Stream stream, CancellationToken ct = default)

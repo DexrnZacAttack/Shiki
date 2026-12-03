@@ -1,10 +1,10 @@
 using Shiki.FileSystem.Abstractions;
 using Shiki.FileSystem.Storage.Batch;
-using Shiki.FileSystem.Storage.Serializer;
+using Shiki.FileSystem.Storage.Codec;
 
 namespace Shiki.FileSystem.Storage.Directory.KeyValue;
 
-public class DirectoryKeyValueStorage<TValue>(string directory, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageFileSerializer<TValue> serializer)
+public class DirectoryKeyValueStorage<TValue>(string directory, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageFileCodec<TValue> codec)
     : BaseDirectoryStorage(directory), IDirectoryKeyValueStorage<TValue>
 {
     public async Task<BatchActionResult<Dictionary<string, TValue>, string>> LoadAsync(CancellationToken ct = default)
@@ -24,12 +24,12 @@ public class DirectoryKeyValueStorage<TValue>(string directory, IPlatformDirecto
         List<ActionError<string>> errors = [];
         
         Dictionary<string, TValue> d = [];
-        await foreach (string file in directoryManager.EnumerateAsync(Directory, serializer.FileExtensionGlob, IPlatformDirectoryManager.DirectoryEnumerationType.Files, ct))
+        await foreach (string file in directoryManager.EnumerateAsync(Directory, codec.FileExtensionPatterns, IPlatformDirectoryManager.DirectoryEnumerationType.Files, ct))
         {
             try
             {
                 await using Stream fs = await fileManager.GetStreamAsync(file, FileMode.Open, FileAccess.Read, FileShare.None);
-                var res = await serializer.DeserializeAsync(fs, ct);
+                var res = await codec.DeserializeAsync(fs, ct);
                 if (!res.HasValue)
                 {
                     errors.Add(new ActionError<string>(file, res.Error));
@@ -61,12 +61,12 @@ public class DirectoryKeyValueStorage<TValue>(string directory, IPlatformDirecto
 
         foreach (var d in data)
         {
-            string path = Path.Combine(Directory, $"{d.Key}.{serializer.FileExtension}");
+            string path = Path.Combine(Directory, $"{d.Key}.{codec.PrimaryFileExtension}");
 
             try
             {
                 await using Stream fs = await fileManager.GetStreamAsync(path, FileMode.Create, FileAccess.Write, FileShare.None);
-                var res = await serializer.SerializeAsync(fs, d.Value, ct);
+                var res = await codec.SerializeAsync(fs, d.Value, ct);
                 if (!res.IsSuccessful)
                 {
                     errors.Add(new ActionError<string>(path, res.Error));
@@ -93,12 +93,12 @@ public class DirectoryKeyValueStorage<TValue>(string directory, IPlatformDirecto
             await directoryManager.CreateDirectoryAsync(Directory);
         }
         
-        string path = Path.Combine(Directory, $"{id}.{serializer.FileExtension}");
+        string path = Path.Combine(Directory, $"{id}.{codec.PrimaryFileExtension}");
 
         try
         {
             await using Stream fs = await fileManager.GetStreamAsync(path, FileMode.Create, FileAccess.Write, FileShare.None);
-            await serializer.SerializeAsync(fs, data, ct);
+            await codec.SerializeAsync(fs, data, ct);
         }
         catch (Exception e)
         {
@@ -113,7 +113,7 @@ public class DirectoryKeyValueStorage<TValue>(string directory, IPlatformDirecto
         if (!await directoryManager.ExistsAsync(Directory))
             return;
         
-        string path = Path.Combine(Directory, $"{id}.{serializer.FileExtension}");
+        string path = Path.Combine(Directory, $"{id}.{codec.PrimaryFileExtension}");
 
         if (!await fileManager.ExistsAsync(path))
             return;

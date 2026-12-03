@@ -1,10 +1,10 @@
 using Shiki.FileSystem.Abstractions;
 using Shiki.FileSystem.Storage.Batch;
-using Shiki.FileSystem.Storage.Serializer;
+using Shiki.FileSystem.Storage.Codec;
 
 namespace Shiki.FileSystem.Storage.Directory.KeyValue;
 
-public class ReadOnlyDirectoryKeyValueStorage<TValue>(string directory, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageFileSerializer<TValue> serializer)
+public class ReadOnlyDirectoryKeyValueStorage<TValue>(string directory, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageFileCodec<TValue> codec)
     : BaseDirectoryStorage(directory), IReadableDirectoryKeyValueStorage<TValue>
 {
     public async Task<BatchActionResult<Dictionary<string, TValue>, string>> LoadAsync(CancellationToken ct = default)
@@ -17,12 +17,12 @@ public class ReadOnlyDirectoryKeyValueStorage<TValue>(string directory, IPlatfor
         List<ActionError<string>> errors = [];
         
         Dictionary<string, TValue> d = [];
-        await foreach (string file in directoryManager.EnumerateAsync(Directory, serializer.FileExtensionGlob, IPlatformDirectoryManager.DirectoryEnumerationType.Files, ct))
+        await foreach (string file in directoryManager.EnumerateAsync(Directory, codec.FileExtensionPatterns, IPlatformDirectoryManager.DirectoryEnumerationType.Files, ct))
         {
             try
             {
                 await using Stream fs = await fileManager.GetStreamAsync(file, FileMode.Open, FileAccess.Read, FileShare.None);
-                var res = await serializer.DeserializeAsync(fs, ct);
+                var res = await codec.DeserializeAsync(fs, ct);
                 if (!res.HasValue)
                 {
                     errors.Add(new ActionError<string>(file, res.Error));

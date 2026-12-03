@@ -1,12 +1,10 @@
 using Shiki.FileSystem.Abstractions;
 using Shiki.FileSystem.Storage.Batch;
-using Shiki.FileSystem.Storage.Serializer;
+using Shiki.FileSystem.Storage.Codec;
 
 namespace Shiki.FileSystem.Storage.Directory;
 
-
-
-public class DirectoryStorage<TValue>(string directory, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, DirectoryStorage<TValue>.ValueToNameResolver resolver, IStorageFileSerializer<TValue> serializer)
+public class DirectoryStorage<TValue>(string directory, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, DirectoryStorage<TValue>.ValueToNameResolver resolver, IStorageFileCodec<TValue> codec)
     : BaseDirectoryStorage(directory), IDirectoryStorage<TValue>
 {
     public delegate string ValueToNameResolver(TValue value);
@@ -28,12 +26,13 @@ public class DirectoryStorage<TValue>(string directory, IPlatformDirectoryManage
         List<ActionError<string>> errors = [];
         
         List<TValue> d = [];
-        await foreach (string file in directoryManager.EnumerateAsync(Directory, serializer.FileExtensionGlob, IPlatformDirectoryManager.DirectoryEnumerationType.Files, ct))
+
+        await foreach (string file in directoryManager.EnumerateAsync(Directory, codec.FileExtensionPatterns, IPlatformDirectoryManager.DirectoryEnumerationType.Files, ct))
         {
             try
             {
                 await using Stream fs = await fileManager.GetStreamAsync(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-                var res = await serializer.DeserializeAsync(fs, ct);
+                var res = await codec.DeserializeAsync(fs, ct);
 
                 if (!res.HasValue)
                 {
@@ -73,12 +72,12 @@ public class DirectoryStorage<TValue>(string directory, IPlatformDirectoryManage
         
         foreach (TValue d in data)
         {
-            string path = Path.Combine(Directory, $"{resolver(d)}.{serializer.FileExtension}");
+            string path = Path.Combine(Directory, $"{resolver(d)}.{codec.PrimaryFileExtension}");
 
             try
             {
                 await using Stream fs = await fileManager.GetStreamAsync(path, FileMode.Create, FileAccess.Write, FileShare.None);
-                var res = await serializer.SerializeAsync(fs, d, ct);
+                var res = await codec.SerializeAsync(fs, d, ct);
                 if (!res.IsSuccessful)
                 {
                     errors.Add(new ActionError<string>(path, res.Error));

@@ -1,7 +1,7 @@
 using Shiki.Common.Extensions;
 using Shiki.Common.Result;
 using Shiki.FileSystem.Abstractions;
-using Shiki.FileSystem.Storage.Serializer;
+using Shiki.FileSystem.Storage.Codec;
 
 namespace Shiki.FileSystem.Storage;
 
@@ -12,15 +12,15 @@ namespace Shiki.FileSystem.Storage;
 /// <param name="filename">The name of the file to store in</param>
 /// <param name="directoryManager">Directory manager</param>
 /// <param name="fileManager">File manager</param>
-/// <param name="serializer">Data serializer</param>
+/// <param name="codec">Data serializer</param>
 /// <typeparam name="T">The type being stored</typeparam>
-public class FileStorage<T>(string? directory, string filename, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageSerializer<T> serializer) : IStorageWriter<T?, BooleanResult<Exception>>, IStorageReader<Result<T, Exception>>
+public class FileStorage<T>(string? directory, string filename, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageCodec<T> codec) : IStorageWriter<T?, BooleanResult<Exception>>, IStorageReader<Result<T, Exception>>
 {
     /// <summary>
     /// The full filename including serializer dictated extension
     /// </summary>
-    private string FullFilename => serializer is IStorageFileSerializer<T> s
-                                       ? $"{System.IO.Path.GetFileNameWithoutExtension(filename)}.{s.FileExtension}"
+    private string FullFilename => codec is IStorageFileCodec<T> s
+                                       ? $"{System.IO.Path.GetFileNameWithoutExtension(filename)}.{s.PrimaryFileExtension}"
                                        : filename;
     
     /// <summary>
@@ -34,8 +34,8 @@ public class FileStorage<T>(string? directory, string filename, IPlatformDirecto
     /// <param name="path">The absolute path of the file used for storage</param>
     /// <param name="directoryManager">Directory manager</param>
     /// <param name="fileManager">File manager</param>
-    /// <param name="serializer">Data serializer</param>
-    public FileStorage(string path, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageSerializer<T> serializer) :  this(System.IO.Path.GetDirectoryName(path), System.IO.Path.GetFileName(path), directoryManager, fileManager, serializer)
+    /// <param name="codec">Data serializer</param>
+    public FileStorage(string path, IPlatformDirectoryManager directoryManager, IPlatformFileManager fileManager, IStorageCodec<T> codec) :  this(System.IO.Path.GetDirectoryName(path), System.IO.Path.GetFileName(path), directoryManager, fileManager, codec)
     {
     }
 
@@ -48,7 +48,7 @@ public class FileStorage<T>(string? directory, string filename, IPlatformDirecto
         }
 
         await using Stream fs = await fileManager.GetStreamAsync(Path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var res = await serializer.DeserializeAsync(fs, ct);
+        var res = await codec.DeserializeAsync(fs, ct);
         
         if (!res.HasValue)
             return res.Error;
@@ -80,6 +80,6 @@ public class FileStorage<T>(string? directory, string filename, IPlatformDirecto
         }
         
         await using Stream fs = await fileManager.GetStreamAsync(Path, FileMode.Create, FileAccess.Write, FileShare.None);
-        return await serializer.SerializeAsync(fs, data, ct);
+        return await codec.SerializeAsync(fs, data, ct);
     }
 }
